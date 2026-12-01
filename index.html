@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pneumonia Classification Using Customized CNN</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0f172a; color: #e2e8f0; min-height: 100vh; padding: 32px 16px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 920px; background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 28px; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+    h1 { font-size: 1.65rem; color: #f8fafc; margin-bottom: 8px; }
+    .subtitle { color: #94a3b8; font-size: 0.95rem; margin-bottom: 18px; line-height: 1.5; }
+    .status { display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; margin-bottom: 20px; background: #334155; color: #cbd5e1; }
+    .status.ready { background: #064e3b; color: #6ee7b7; }
+    .status.error { background: #7f1d1d; color: #fca5a5; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 18px; }
+    .card-title { font-size: 0.9rem; font-weight: 600; color: #cbd5e1; margin-bottom: 12px; }
+    .dropzone { border: 2px dashed #475569; border-radius: 10px; min-height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; cursor: pointer; transition: border-color 0.2s, background 0.2s; position: relative; overflow: hidden; }
+    .dropzone:hover, .dropzone.dragover { border-color: #f97316; background: rgba(249,115,22,0.08); }
+    .dropzone img { max-width: 100%; max-height: 230px; border-radius: 8px; display: none; object-fit: contain; }
+    .drop-text { color: #94a3b8; font-size: 0.92rem; line-height: 1.6; }
+    .drop-text strong { color: #f8fafc; }
+    input[type="file"] { display: none; }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+    button { flex: 1; padding: 11px 16px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: opacity 0.2s; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: #ea580c; color: #ffffff; }
+    .btn-primary:hover:not(:disabled) { background: #c2410c; }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .btn-secondary:hover { background: #475569; }
+    .result-box { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 14px; font-size: 1.2rem; font-weight: 700; min-height: 54px; display: flex; align-items: center; color: #f8fafc; margin-bottom: 18px; }
+    .result-box.normal { color: #4ade80; border-color: #166534; }
+    .result-box.pneumonia { color: #f87171; border-color: #991b1b; }
+    .bar-group { margin-bottom: 14px; }
+    .bar-header { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 6px; color: #cbd5e1; }
+    .bar-track { width: 100%; height: 12px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.35s ease; }
+    .bar-pneumonia { background: #ef4444; }
+    .bar-normal { background: #22c55e; }
+    .samples { margin-top: 22px; padding-top: 18px; border-top: 1px solid #334155; }
+    .sample-list { display: flex; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+    .sample-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px; cursor: pointer; display: flex; align-items: center; gap: 10px; transition: border-color 0.2s; }
+    .sample-item:hover { border-color: #f97316; }
+    .sample-item img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; }
+    .sample-item span { font-size: 0.86rem; color: #cbd5e1; }
+    .disclaimer { margin-top: 22px; background: rgba(234,179,8,0.1); border: 1px solid rgba(234,179,8,0.35); color: #fde047; padding: 12px 14px; border-radius: 8px; font-size: 0.84rem; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Pneumonia Classification Using Customized CNN</h1>
+    <p class="subtitle">Upload a chest X-ray image in JPG, JPEG, or PNG format to classify it as Normal or Pneumonia using a custom 128x128 grayscale Convolutional Neural Network running directly in your browser.</p>
+    <div id="modelStatus" class="status">Loading customized CNN model...</div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-title">Upload Chest X-Ray Image</div>
+        <label id="dropzone" class="dropzone" for="fileInput">
+          <img id="previewImg" alt="Uploaded X-ray preview">
+          <div id="dropText" class="drop-text">
+            <strong>Click to upload</strong> or drag and drop<br>JPG, JPEG, or PNG
+          </div>
+        </label>
+        <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+        <div class="btn-row">
+          <button id="classifyBtn" class="btn-primary" disabled>Classify Image</button>
+          <button id="clearBtn" class="btn-secondary">Clear</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Predicted Category</div>
+        <div id="predictionText" class="result-box">Waiting for image...</div>
+
+        <div class="card-title">Class-wise Probability Scores</div>
+        <div class="bar-group">
+          <div class="bar-header"><span>Pneumonia</span><span id="pneuPct">0.00%</span></div>
+          <div class="bar-track"><div id="pneuBar" class="bar-fill bar-pneumonia"></div></div>
+        </div>
+        <div class="bar-group">
+          <div class="bar-header"><span>Normal</span><span id="normPct">0.00%</span></div>
+          <div class="bar-track"><div id="normBar" class="bar-fill bar-normal"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="samples">
+      <div class="card-title">Quick Test Examples (Unseen Test Set Images)</div>
+      <div class="sample-list">
+        <div class="sample-item" onclick="loadSample('sample_normal.png')">
+          <img src="sample_normal.png" alt="Sample Normal">
+          <span>Sample Normal X-Ray</span>
+        </div>
+        <div class="sample-item" onclick="loadSample('sample_pneumonia.png')">
+          <img src="sample_pneumonia.png" alt="Sample Pneumonia">
+          <span>Sample Pneumonia X-Ray</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      <strong>Medical Disclaimer:</strong> This application is for academic and research use only and is not a medical diagnostic tool. Do not upload images containing private patient information.
+    </div>
+  </div>
+
+  <canvas id="procCanvas" width="128" height="128" style="display:none;"></canvas>
+
+  <script>
+    let cnnModel = null;
+    let imageReady = false;
+
+    const statusEl = document.getElementById("modelStatus");
+    const fileInput = document.getElementById("fileInput");
+    const dropzone = document.getElementById("dropzone");
+    const previewImg = document.getElementById("previewImg");
+    const dropText = document.getElementById("dropText");
+    const classifyBtn = document.getElementById("classifyBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const predictionText = document.getElementById("predictionText");
+    const pneuPct = document.getElementById("pneuPct");
+    const normPct = document.getElementById("normPct");
+    const pneuBar = document.getElementById("pneuBar");
+    const normBar = document.getElementById("normBar");
+    const procCanvas = document.getElementById("procCanvas");
+
+    function updateButtonState() {
+      classifyBtn.disabled = !(cnnModel && imageReady);
+    }
+
+    async function initModel() {
+      try {
+        const model = tf.sequential();
+        model.add(tf.layers.conv2d({ inputShape: [128, 128, 1], filters: 32, kernelSize: 3, activation: "relu" }));
+        model.add(tf.layers.maxPooling2d({ poolSize: 2 }));
+        model.add(tf.layers.conv2d({ filters: 64, kernelSize: 3, activation: "relu" }));
+        model.add(tf.layers.maxPooling2d({ poolSize: 2 }));
+        model.add(tf.layers.conv2d({ filters: 128, kernelSize: 3, activation: "relu" }));
+        model.add(tf.layers.maxPooling2d({ poolSize: 2 }));
+        model.add(tf.layers.flatten());
+        model.add(tf.layers.dropout({ rate: 0.5 }));
+        model.add(tf.layers.dense({ units: 128, activation: "relu" }));
+        model.add(tf.layers.dense({ units: 1, activation: "sigmoid" }));
+
+        const [metaRes, binRes] = await Promise.all([
+          fetch("model_meta.json"),
+          fetch("model_weights.bin")
+        ]);
+        if (!metaRes.ok || !binRes.ok) {
+          throw new Error("Could not load model files");
+        }
+        const meta = await metaRes.json();
+        const buffer = await binRes.arrayBuffer();
+        const allFloats = new Float32Array(buffer);
+
+        let offset = 0;
+        const tensors = meta.map(m => {
+          const slice = allFloats.subarray(offset, offset + m.size);
+          offset += m.size;
+          return tf.tensor(slice, m.shape, "float32");
+        });
+
+        model.setWeights(tensors);
+        tensors.forEach(t => t.dispose());
+
+        cnnModel = model;
+        statusEl.textContent = "Model ready (Custom CNN loaded in browser)";
+        statusEl.classList.add("ready");
+        updateButtonState();
+      } catch (err) {
+        statusEl.textContent = "Error loading model: " + err.message;
+        statusEl.classList.add("error");
+      }
+    }
+
+    function showImage(src) {
+      previewImg.onload = function() {
+        previewImg.style.display = "block";
+        dropText.style.display = "none";
+        imageReady = true;
+        resetResults();
+        updateButtonState();
+      };
+      previewImg.src = src;
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => showImage(e.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    function loadSample(path) {
+      showImage(path);
+    }
+
+    function resetResults() {
+      predictionText.textContent = "Ready to classify";
+      predictionText.className = "result-box";
+      pneuPct.textContent = "0.00%";
+      normPct.textContent = "0.00%";
+      pneuBar.style.width = "0%";
+      normBar.style.width = "0%";
+    }
+
+    fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+
+    dropzone.addEventListener("dragover", e => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+
+    dropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer.files.length > 0) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    classifyBtn.addEventListener("click", async () => {
+      if (!cnnModel || !imageReady) return;
+      const ctx = procCanvas.getContext("2d");
+      ctx.drawImage(previewImg, 0, 0, 128, 128);
+      const imgData = ctx.getImageData(0, 0, 128, 128).data;
+      const gray = new Float32Array(128 * 128);
+      for (let i = 0; i < 128 * 128; i++) {
+        const r = imgData[i * 4];
+        const g = imgData[i * 4 + 1];
+        const b = imgData[i * 4 + 2];
+        gray[i] = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
+      }
+
+      const inputTensor = tf.tensor4d(gray, [1, 128, 128, 1]);
+      const outputTensor = cnnModel.predict(inputTensor);
+      const probPneumonia = (await outputTensor.data())[0];
+      inputTensor.dispose();
+      outputTensor.dispose();
+
+      const probNormal = 1.0 - probPneumonia;
+      const isPneumonia = probPneumonia >= 0.5;
+
+      predictionText.textContent = isPneumonia ? "Pneumonia" : "Normal";
+      predictionText.className = "result-box " + (isPneumonia ? "pneumonia" : "normal");
+
+      const pStr = (probPneumonia * 100).toFixed(2) + "%";
+      const nStr = (probNormal * 100).toFixed(2) + "%";
+      pneuPct.textContent = pStr;
+      normPct.textContent = nStr;
+      pneuBar.style.width = pStr;
+      normBar.style.width = nStr;
+    });
+
+    clearBtn.addEventListener("click", () => {
+      fileInput.value = "";
+      previewImg.src = "";
+      previewImg.style.display = "none";
+      dropText.style.display = "block";
+      imageReady = false;
+      predictionText.textContent = "Waiting for image...";
+      predictionText.className = "result-box";
+      pneuPct.textContent = "0.00%";
+      normPct.textContent = "0.00%";
+      pneuBar.style.width = "0%";
+      normBar.style.width = "0%";
+      updateButtonState();
+    });
+
+    initModel();
+  </script>
+</body>
+</html>
